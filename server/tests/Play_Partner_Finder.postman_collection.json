@@ -1,0 +1,333 @@
+{
+  "info": {
+    "name": "Play Partner Finder API",
+    "description": "Postman collection covering Auth, all 6 sport/format/hostPlaying combinations, spotsTotal tampering check, Join Requests, Concurrency, and Attendance Points.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "hostToken", "value": "" },
+    { "key": "playerToken", "value": "" },
+    { "key": "gameId", "value": "" },
+    { "key": "requestId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Register Host",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 and 10 starting points', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.user.points).to.eql(10);",
+                  "  pm.expect(json.user.password).to.be.undefined;",
+                  "  pm.collectionVariables.set('hostToken', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Host User\",\n  \"email\": \"host@test.com\",\n  \"password\": \"password123\",\n  \"city\": \"Hyderabad\",\n  \"chessUsername\": \"host_chess\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register Player",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 and saves playerToken', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.collectionVariables.set('playerToken', pm.response.json().token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Player One\",\n  \"email\": \"player1@test.com\",\n  \"password\": \"password123\",\n  \"city\": \"Hyderabad\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login Host",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"host@test.com\",\n  \"password\": \"password123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid Login (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"host@test.com\",\n  \"password\": \"wrongpass\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (Protected)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Protected Route Without Token (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Games & spotsTotal Matrix",
+      "item": [
+        {
+          "name": "1) Badminton Singles + hostPlaying true (spotsTotal = 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('spotsTotal is 1', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const game = pm.response.json().game;",
+                  "  pm.expect(game.spotsTotal).to.eql(1);",
+                  "  pm.collectionVariables.set('gameId', game._id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"badminton\",\n  \"format\": \"singles\",\n  \"hostPlaying\": true,\n  \"title\": \"Morning Singles\",\n  \"venueName\": \"City Court\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-15T10:00:00.000Z\",\n  \"skillLevel\": \"intermediate\",\n  \"minPoints\": 0\n}"
+            }
+          }
+        },
+        {
+          "name": "2) Badminton Singles + hostPlaying false (spotsTotal = 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"badminton\",\n  \"format\": \"singles\",\n  \"hostPlaying\": false,\n  \"title\": \"Organized Singles\",\n  \"venueName\": \"City Court\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-16T10:00:00.000Z\",\n  \"skillLevel\": \"beginner\"\n}"
+            }
+          }
+        },
+        {
+          "name": "3) Badminton Doubles + hostPlaying true (spotsTotal = 3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"badminton\",\n  \"format\": \"doubles\",\n  \"hostPlaying\": true,\n  \"title\": \"Evening Doubles\",\n  \"venueName\": \"City Court\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-17T10:00:00.000Z\",\n  \"skillLevel\": \"intermediate\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4) Badminton Doubles + hostPlaying false (spotsTotal = 4)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"badminton\",\n  \"format\": \"doubles\",\n  \"hostPlaying\": false,\n  \"title\": \"Organized Doubles\",\n  \"venueName\": \"City Court\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-18T10:00:00.000Z\",\n  \"skillLevel\": \"advanced\"\n}"
+            }
+          }
+        },
+        {
+          "name": "5) Chess + hostPlaying true (spotsTotal = 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"chess\",\n  \"format\": \"1v1\",\n  \"hostPlaying\": true,\n  \"title\": \"Over-the-Board Rapid Chess\",\n  \"venueName\": \"Book Cafe\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-19T10:00:00.000Z\",\n  \"skillLevel\": \"intermediate\",\n  \"chessTimeControl\": \"Rapid 10+0\"\n}"
+            }
+          }
+        },
+        {
+          "name": "6) Chess + hostPlaying false (spotsTotal = 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"chess\",\n  \"format\": \"1v1\",\n  \"hostPlaying\": false,\n  \"title\": \"Organized Chess Match\",\n  \"venueName\": \"Book Cafe\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-20T10:00:00.000Z\",\n  \"skillLevel\": \"beginner\",\n  \"chessTimeControl\": \"Blitz 5+3\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reject Client spotsTotal Override (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/games",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport\": \"badminton\",\n  \"format\": \"singles\",\n  \"hostPlaying\": true,\n  \"spotsTotal\": 10,\n  \"title\": \"Client Override Attempt\",\n  \"venueName\": \"City Court\",\n  \"city\": \"Hyderabad\",\n  \"dateTime\": \"2027-01-21T10:00:00.000Z\",\n  \"skillLevel\": \"beginner\"\n}"
+            }
+          }
+        },
+        {
+          "name": "List Games with Filters",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/games?sport=badminton&city=Hyderabad&openOnly=true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Join Requests & Points",
+      "item": [
+        {
+          "name": "Host Cannot Join Own Game (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/games/{{gameId}}/join"
+          }
+        },
+        {
+          "name": "Player Requests to Join",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 and saves requestId', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.collectionVariables.set('requestId', pm.response.json().joinRequest._id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{playerToken}}" }],
+            "url": "{{baseUrl}}/games/{{gameId}}/join"
+          }
+        },
+        {
+          "name": "Duplicate Join Rejected (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{playerToken}}" }],
+            "url": "{{baseUrl}}/games/{{gameId}}/join"
+          }
+        },
+        {
+          "name": "Host Views Join Requests (includes player points)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{hostToken}}" }],
+            "url": "{{baseUrl}}/games/{{gameId}}/requests"
+          }
+        },
+        {
+          "name": "Host Accepts Join Request",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/requests/{{requestId}}/respond",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"accept\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Player Leaves Accepted Game (Reopens full game)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{playerToken}}" }],
+            "url": "{{baseUrl}}/requests/{{requestId}}/cancel"
+          }
+        },
+        {
+          "name": "Host Marks Attendance (after game dateTime)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{hostToken}}" }
+            ],
+            "url": "{{baseUrl}}/requests/{{requestId}}/attendance",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attendance\": \"attended\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
