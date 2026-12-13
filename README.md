@@ -1,6 +1,10 @@
 # Play Partner Finder
 
-A beginner-friendly MERN stack application that helps people find local partners to play **badminton** or **chess** in person. Users browse and book games online, then meet offline at a physical venue to play.
+A full-stack MERN application that helps people find local partners to play **badminton** or **chess** in person. Users browse and book games online, then meet offline at a physical venue to play.
+
+- **Live Frontend (Vercel):** https://playit-green.vercel.app
+- **Live Backend Health Check (Render):** https://playit-emu7.onrender.com/api/health
+- **GitHub Repository:** https://github.com/mdasif29/Playit
 
 ---
 
@@ -28,8 +32,32 @@ There is **only one account type**. "Host" and "player" are per-game roles—the
 
 ## Tech Stack
 
-- **Backend:** Node.js, Express.js, MongoDB, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `express-validator`, Jest, Supertest
-- **Frontend:** React.js, Vite, JavaScript, React Router, Axios, Plain CSS
+- **Backend:** Node.js, Express.js, MongoDB (MongoDB Atlas), Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `express-validator`, Jest, Supertest
+- **Frontend:** React.js, Vite, JavaScript, React Router, Axios, Plain CSS (Neobrutalism UI)
+- **Deployment:** Render (Backend Web Service) & Vercel (Frontend Static App)
+
+---
+
+## Application Architecture
+
+The project follows a decoupled **client-server REST architecture** with server-side validation and database-level concurrency safety:
+
+```text
+React + Vite Client (Vercel)
+   │  Axios HTTP + JWT Bearer Token
+   ▼
+Express.js API Server (Render)
+   ├── Middleware: JWT Auth (protect), express-validator, Global Error Handler
+   ├── Config: server/config/sports.js (single source of truth for spotsTotal)
+   ├── Controllers: authController, gameController, requestController
+   └── Mongoose Models: User, Game, JoinRequest (compound unique index)
+   │
+   ▼
+MongoDB Atlas (Users, Games, JoinRequests)
+```
+
+1. **Client (`client/`):** React Router manages routes (`/`, `/login`, `/register`, `/create`, `/games/:id`, `/games/:id/edit`, `/my-hosted`, `/my-requests`). `AuthContext` persists the JWT token and keeps the current user's points updated via `/api/auth/me`.
+2. **Server (`server/`):** Express routes validate inputs (`express-validator`), verify JWTs (`authMiddleware.js`), enforce host/player authorization, calculate `spotsTotal` on the server, and perform atomic conditional `findOneAndUpdate` operations on MongoDB to prevent overfilling spots or double-counting attendance points.
 
 ---
 
@@ -252,3 +280,29 @@ npx jest tests/sports.test.js tests/errorMiddleware.test.js
 ### Postman Testing
 
 Import [server/tests/Play_Partner_Finder.postman_collection.json](server/tests/Play_Partner_Finder.postman_collection.json) into Postman. It includes automated test assertions for Auth, all 6 sport/format/`hostPlaying` combinations, `spotsTotal` rejection, join/accept/leave flows, and attendance points.
+
+---
+
+## Short Demonstration Walkthrough
+
+1. **Register / Login:** Open `https://playit-green.vercel.app`, register two accounts (User A as Host, User B as Player). Each account starts with `10` points.
+2. **Create a Game:** Log in as User A, click **Create Game**, pick Badminton (`doubles`) or Chess (`1v1`), check **"I will also play in this game"** (`hostPlaying`), and submit. Notice the frontend never sends `spotsTotal`—the server computes it (`3` open spots for Badminton Doubles when host plays, displaying `1 / 4` players).
+3. **Filter & Join:** Log in as User B, filter games by sport/city/date/skill/open spots, open the game details, and click **Request to Join**.
+4. **Accept & Manage:** Log back in as User A, open **My Hosted → View Details**, see User B's points on the join request, and click **Accept** (`spotsFilled` increments atomically).
+5. **Post-Game Attendance:** Once the game's `dateTime` passes, User A can mark User B once as **Attended (+2 pts)** or **No-Show (-3 pts)** while the host never earns points for their own game.
+
+*(You can also add screenshots of the Neobrutalist Home Page, Game Details, and Host Controls inside a `docs/` folder and link them here.)*
+
+---
+
+## AI Development Experience (Code0)
+
+I used **Code0** as an iterative pair-programming and architecture review assistant across staged milestones—from initial design review through testing, UI styling, and cloud deployment. Rather than generating the entire app in one shot, I worked in structured stages (design review → models/config → auth → games → join requests → points/attendance → frontend → tests → deployment), reviewing every file, verifying business rules, and catching configuration or edge-case issues along the way.
+
+### 5 Specific Tasks Where I Used Code0
+
+1. **Stage 0 Design Review & Edge-Case Analysis:** Before writing code, I used Code0 to audit the project specification for ambiguities and risks—identifying why replica-set transactions can fail on standalone MongoDB, clarifying offline-only game rules, and defining how cancelled join requests can re-request while rejected/removed ones stay blocked.
+2. **Server-Side `spotsTotal` Config & Security Enforcement:** Code0 helped structure `server/config/sports.js` as a single source of truth for sport player counts (`badminton` singles/doubles, `chess` 1v1) and enforce rejecting client-supplied `spotsTotal` values while parsing `hostPlaying` safely.
+3. **Concurrency-Safe Accept & One-Time Attendance Updates:** I used Code0 to design atomic MongoDB `findOneAndUpdate` conditional queries so simultaneous accept requests cannot overfill `spotsFilled < spotsTotal` and duplicate attendance clicks cannot award `+2` or deduct `-3` points more than once.
+4. **Neobrutalism Plain-CSS Frontend Restyling:** After building the core React + Vite pages, I provided a visual reference image and used Code0 to restyle `index.css`, `Navbar.jsx`, `GameCard.jsx`, and all pages into a bold Neobrutalism UI with grid backgrounds, hard shadows, and color-coded headers using plain CSS.
+5. **Testing, Git Setup, & Cloud Deployment Debugging:** Code0 helped create Jest unit/Supertest suites and a Postman collection, initialize the Git repository while keeping `.env` ignored, and diagnose live deployment errors (`querySrv ECONNREFUSED` DNS lookup, MongoDB Atlas `0.0.0.0/0` IP access, missing `/api` in `VITE_API_URL`, and trailing-slash CORS mismatch between Vercel and Render).
